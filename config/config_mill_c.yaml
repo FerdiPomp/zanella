@@ -14,9 +14,9 @@ ROI_A: [360, 0, 950, 395] # x0, y0, x1, y1
 #ROI for exit obj detection camera
 ROI_B: [390, 30, 930, 420] # x0, y0, x1, y1
 #ROI for env camera
-ROI_QR: [755,400,1000,719] # x0, y0, x1, y1
+ROI_QR: [755,464,1000,751] # x0, y0, x1, y1
 
-ROI_QR_ZED: [755,400,1000,719]
+ROI_QR_ZED: [755,464,1000,751]
 
 #Threshold for plane calibration
 PLANE_THRESHOLD: 0.005 #5mm

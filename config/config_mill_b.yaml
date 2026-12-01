@@ -25,14 +25,14 @@ PLANE_THRESHOLD: 0.005 #5mm
 THRESH_STD: 0.1
 
 #Max distance in shape validation
-SHAPE_THRESHOLD: 3
+SHAPE_THRESHOLD: 2.5
 
 #Max-Min heigh from plane in object detection
 MIN_HEIGHT_THRESHOLD: 0.05
 MAX_HEIGHT_THRESHOLD: 0.30
 
 #Min occupancy area (in px) for object detection
-MIN_AREA_PIXELS: 5000
+MIN_AREA_PIXELS: 7000
 #Max occupancy area for no object detection
 MAX_OCCUPATION: 100
 
