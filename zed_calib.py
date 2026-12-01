@@ -1,6 +1,12 @@
+import argparse
+
 import pyzed.sl as sl
 import cv2
 import numpy as np
+
+parser = argparse.ArgumentParser(description="Calibra la ROI della camera ZED.")
+parser.add_argument("--serial", type=int, help="Numero di serie della camera ZED.")
+args = parser.parse_args()
 
 print("Calibration ZED2 - premi 'q' per uscire")
 
@@ -11,6 +17,8 @@ init_params = sl.InitParameters()
 init_params.camera_resolution = sl.RESOLUTION.HD2K
 #init_params.camera_resolution = sl.RESOLUTION.HD4K
 init_params.camera_fps = 15
+if args.serial is not None:
+    init_params.set_from_serial_number(args.serial)
 # init_params.set_from_svo_file('./calibration.svo2')
 
 err = zed.open(init_params)
