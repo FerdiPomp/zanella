@@ -1,83 +1,86 @@
 import argparse
 
-import pyzed.sl as sl
 import cv2
-import numpy as np
+import pyzed.sl as sl
+
 
 parser = argparse.ArgumentParser(description="Calibra la ROI della camera ZED.")
 parser.add_argument("--serial", type=int, help="Numero di serie della camera ZED.")
 args = parser.parse_args()
 
-print("Calibration ZED2 - premi 'q' per uscire")
+is_camera_one = args.serial is not None and args.serial // 10_000_000 in (30, 31, 33)
+if is_camera_one and not all(hasattr(sl, name) for name in ("CameraOne", "InitParametersOne")):
+    parser.error("questa versione dello ZED SDK non supporta CameraOne")
 
-# ================== ZED Init ==================
-zed = sl.Camera()
-
-init_params = sl.InitParameters()
-init_params.camera_resolution = sl.RESOLUTION.HD2K
-#init_params.camera_resolution = sl.RESOLUTION.HD4K
+zed = sl.CameraOne() if is_camera_one else sl.Camera()
+init_params = sl.InitParametersOne() if is_camera_one else sl.InitParameters()
+init_params.camera_resolution = sl.RESOLUTION.AUTO
 init_params.camera_fps = 15
 if args.serial is not None:
     init_params.set_from_serial_number(args.serial)
-# init_params.set_from_svo_file('./calibration.svo2')
 
 err = zed.open(init_params)
-if err != sl.ERROR_CODE.SUCCESS:
+if err > sl.ERROR_CODE.SUCCESS:
     print("Errore apertura ZED:", err)
-    exit(1)
+    raise SystemExit(1)
+
+print("Premi 'q' per uscire")
 
 image = sl.Mat()
-runtime_params = sl.RuntimeParameters()
+runtime_params = None if is_camera_one else sl.RuntimeParameters()
+roi = [300, 200, 900, 600]
+win_name = "ZED X One - ROI live" if is_camera_one else "ZED - ROI live"
+trackbars_created = False
 
-# ================== ROI iniziale ==================
-ROI_X0 = 300
-ROI_Y0 = 200
-ROI_X1 = 900
-ROI_Y1 = 600
 
-WIN_NAME = "ZED2 - ROI live"
-cv2.namedWindow(WIN_NAME)
-
-# ================== Trackbar ==================
-def nothing(x):
+def nothing(_value):
     pass
 
-cv2.createTrackbar("X0", WIN_NAME, ROI_X0, 1279, nothing)
-cv2.createTrackbar("Y0", WIN_NAME, ROI_Y0, 719,  nothing)
-cv2.createTrackbar("X1", WIN_NAME, ROI_X1, 1279, nothing)
-cv2.createTrackbar("Y1", WIN_NAME, ROI_Y1, 719,  nothing)
 
-# ================== Loop ==================
 try:
     while True:
-        if zed.grab(runtime_params) == sl.ERROR_CODE.SUCCESS:
-            zed.retrieve_image(image, sl.VIEW.LEFT)
-            img = image.get_data()
+        grab_result = zed.grab() if is_camera_one else zed.grab(runtime_params)
+        if grab_result == sl.ERROR_CODE.SUCCESS:
+            if is_camera_one:
+                zed.retrieve_image(image)
+            else:
+                zed.retrieve_image(image, sl.VIEW.LEFT)
 
-            # BGR per OpenCV
-            img = cv2.cvtColor(img, cv2.COLOR_RGBA2BGR)
+            frame = cv2.cvtColor(image.get_data(), cv2.COLOR_BGRA2BGR)
+            height, width = frame.shape[:2]
 
-            # Leggi ROI dalle trackbar
-            x0 = cv2.getTrackbarPos("X0", WIN_NAME)
-            y0 = cv2.getTrackbarPos("Y0", WIN_NAME)
-            x1 = cv2.getTrackbarPos("X1", WIN_NAME)
-            y1 = cv2.getTrackbarPos("Y1", WIN_NAME)
+            if not trackbars_created:
+                roi[0] = min(roi[0], width - 1)
+                roi[1] = min(roi[1], height - 1)
+                roi[2] = min(roi[2], width - 1)
+                roi[3] = min(roi[3], height - 1)
+                cv2.namedWindow(win_name, cv2.WINDOW_NORMAL)
+                for name, value, maximum in zip(
+                    ("X0", "Y0", "X1", "Y1"),
+                    roi,
+                    (width - 1, height - 1, width - 1, height - 1),
+                ):
+                    cv2.createTrackbar(name, win_name, value, maximum, nothing)
+                cv2.resizeWindow(win_name, min(width, 1280), min(height, 720))
+                trackbars_created = True
 
-            # Disegna ROI solo se valida
+            x0, y0, x1, y1 = [
+                cv2.getTrackbarPos(name, win_name) for name in ("X0", "Y0", "X1", "Y1")
+            ]
+            scale = min(1280 / width, 720 / height, 1.0)
+            preview = cv2.resize(frame, None, fx=scale, fy=scale)
             if x1 > x0 and y1 > y0:
                 cv2.rectangle(
-                    img,
-                    (x0, y0),
-                    (x1, y1),
+                    preview,
+                    (round(x0 * scale), round(y0 * scale)),
+                    (round(x1 * scale), round(y1 * scale)),
                     (255, 0, 0),
-                    2
+                    2,
                 )
+            cv2.imshow(win_name, preview)
 
-            cv2.imshow(WIN_NAME, img)
-
-            if cv2.waitKey(1) & 0xFF == ord('q'):
-                break
-
+        if cv2.waitKey(1) & 0xFF == ord("q"):
+            break
 finally:
     zed.close()
     cv2.destroyAllWindows()
