@@ -1,5 +1,7 @@
 import argparse
+import os
 
+_x11_env = {name: os.environ.pop(name) for name in ("DISPLAY", "XAUTHORITY") if name in os.environ}
 import cv2
 import pyzed.sl as sl
 
@@ -23,7 +25,11 @@ init_params.camera_fps = 15
 if args.serial is not None:
     init_params.set_from_serial_number(args.serial)
 
-err = zed.open(init_params)
+try:
+    err = zed.open(init_params)
+finally:
+    os.environ.update(_x11_env)
+
 if err > sl.ERROR_CODE.SUCCESS:
     print("Errore apertura ZED:", err)
     raise SystemExit(1)
