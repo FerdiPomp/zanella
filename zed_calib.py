@@ -14,7 +14,11 @@ if is_camera_one and not all(hasattr(sl, name) for name in ("CameraOne", "InitPa
 
 zed = sl.CameraOne() if is_camera_one else sl.Camera()
 init_params = sl.InitParametersOne() if is_camera_one else sl.InitParameters()
-init_params.camera_resolution = sl.RESOLUTION.AUTO
+init_params.camera_resolution = (
+    sl.RESOLUTION.HD4K
+    if args.serial is not None and args.serial // 10_000_000 == 31
+    else sl.RESOLUTION.AUTO
+)
 init_params.camera_fps = 15
 if args.serial is not None:
     init_params.set_from_serial_number(args.serial)
